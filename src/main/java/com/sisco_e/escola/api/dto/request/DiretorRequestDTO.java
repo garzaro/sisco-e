@@ -20,6 +20,8 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class DiretorRequestDTO {
+	@NotNull(message = "A escola deve ser informada")
+	private java.util.UUID escolaUuid;
 
 	@NotBlank(message = "{diretor.nome.notblank}")
 	@Size(max = 120, message = "{diretor.nome.size}")

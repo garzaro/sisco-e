@@ -105,13 +105,13 @@ public class ContratoInternetServiceImpl implements ContratoInternetService {
 	@Override
 	public List<ContratoInternetResponseDto> buscarContratosAtivosComEscolaEProvedor() {
 		return contratoInternetRepository.findContratosAtivosComEscolaEProvedor()
-				.stream().map(contratoInternetMapper::entityToRequestDto).toList();
+				.stream().map(contratoInternetMapper::entityToDto).toList();
 	}
 
 	@Override
 	public List<ContratoInternetResponseDto> buscarPorEscolaEStatus(UUID uuidEscola, StatusContrato status) {
 		return contratoInternetRepository.findByEscola_UuidAndStatus(uuidEscola, status)
-				.stream().map(contratoInternetMapper::entityToRequestDto).toList();
+				.stream().map(contratoInternetMapper::entityToDto).toList();
 	}
 	 /**interno**/
 	private void validarValorMensal(BigDecimal valorMensal) {

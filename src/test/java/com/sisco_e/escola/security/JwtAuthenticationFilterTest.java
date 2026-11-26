@@ -36,6 +36,9 @@ class JwtAuthenticationFilterTest {
     private UserDetailsService userDetailsService;
 
     @Mock
+    private AuthCookieService authCookieService;
+
+    @Mock
     private FilterChain filterChain;
 
     @Mock
@@ -58,9 +61,9 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    @DisplayName("F-01: sem header Authorization, deve apenas continuar a cadeia")
+    @DisplayName("F-01: sem cookie de acesso, deve apenas continuar a cadeia")
     void doFilter_SemHeader_ContinuaCadeia() throws ServletException, IOException {
-        when(request.getHeader("Authorization")).thenReturn(null);
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(null);
         
         filter.doFilterInternal(request, response, filterChain);
         
@@ -69,9 +72,9 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    @DisplayName("F-02: header sem prefixo Bearer, deve apenas continuar a cadeia")
+    @DisplayName("F-02: cookie de outro tipo não autentica")
     void doFilter_SemBearer_ContinuaCadeia() throws ServletException, IOException {
-        when(request.getHeader("Authorization")).thenReturn("Basic 123");
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(null);
         
         filter.doFilterInternal(request, response, filterChain);
         
@@ -83,7 +86,7 @@ class JwtAuthenticationFilterTest {
     @DisplayName("F-05: token inválido não autentica e continua a cadeia")
     void doFilter_TokenInvalido_NaoAutenticaEContinuaCadeia() throws ServletException, IOException {
         String token = "expirado.token.a";
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
         when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.empty());
 
         filter.doFilterInternal(request, response, filterChain);
@@ -100,7 +103,7 @@ class JwtAuthenticationFilterTest {
         String email = "user@test.com";
         UserDetails user = new User(email, "pass", Collections.emptyList());
 
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
         when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.of(email));
         when(userDetailsService.loadUserByUsername(email)).thenReturn(user);
         when(jwtService.isTokenValid(token, user)).thenReturn(true);
@@ -116,7 +119,7 @@ class JwtAuthenticationFilterTest {
     @DisplayName("F-13: token de acesso inválido não cria autenticação")
     void doFilter_TokenAcessoInvalido_NaoAutentica() throws ServletException, IOException {
         String token = "token.invalido.a";
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
         when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.of("user@test.com"));
         UserDetails user = new User("user@test.com", "pass", Collections.emptyList());
         when(userDetailsService.loadUserByUsername("user@test.com")).thenReturn(user);
@@ -132,7 +135,7 @@ class JwtAuthenticationFilterTest {
     @DisplayName("F-14: refresh ou token legado rejeitado pelo validador não autentica")
     void doFilter_TokenNaoAccess_NaoAutentica() throws ServletException, IOException {
         String token = "refresh.token.a";
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
         when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.empty());
 
         filter.doFilterInternal(request, response, filterChain);
@@ -145,7 +148,7 @@ class JwtAuthenticationFilterTest {
     @Test
     @DisplayName("F-12: doFilter deve ser chamado exatamente uma vez em todos os cenários")
     void doFilter_ChamadoUmaVez() throws ServletException, IOException {
-        when(request.getHeader("Authorization")).thenReturn(null);
+        when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(null);
         filter.doFilterInternal(request, response, filterChain);
         verify(filterChain, times(1)).doFilter(request, response);
     }

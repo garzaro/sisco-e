@@ -1,6 +1,10 @@
 package com.sisco_e.escola.model.entity;
 
+import java.time.Instant;
 import java.util.UUID;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -36,5 +40,16 @@ public class ProvedorInternet {
 
 	@Column(name = "telefone", nullable = false, columnDefinition = "CHARACTER VARYING(20)")
 	private String telefone;
+
+	@CreationTimestamp
+    @Column(nullable = false, updatable = false)
+	private Instant dataCadastro;
+
+	@UpdateTimestamp
+	@Column(nullable = false)
+	private Instant dataAtualizacao;
+
+	@Column(name = "is_ativo")
+    private Boolean isAtivo;
 
 }

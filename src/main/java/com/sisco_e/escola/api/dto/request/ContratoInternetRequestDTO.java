@@ -19,6 +19,12 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class ContratoInternetRequestDTO {
+	@NotNull(message = "A escola deve ser informada")
+	private UUID uuidEscola;
+
+	@NotNull(message = "O provedor deve ser informado")
+	private UUID uuidProvedor;
+
 	
 	@NotBlank(message = "{contrato.velocidade.notblank}")
 	private String velocidade;

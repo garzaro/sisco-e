@@ -4,40 +4,52 @@ package com.sisco_e.escola.api.controller;
 
 
 import com.sisco_e.escola.api.dto.request.LoginRequestDto;
-import com.sisco_e.escola.api.dto.request.RefreshTokenRequest;
 import com.sisco_e.escola.api.dto.request.UsuarioRequestDTO;
 import com.sisco_e.escola.api.dto.response.ApiResponse;
+import com.sisco_e.escola.api.dto.response.CsrfTokenResponseDTO;
+import com.sisco_e.escola.api.dto.AuthTokens;
 import com.sisco_e.escola.api.dto.response.LoginResponseDTO;
 import com.sisco_e.escola.api.dto.response.UsuarioResponseDTO;
 import com.sisco_e.escola.exception.InvalidRefreshTokenException;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
+import com.sisco_e.escola.security.AuthCookieService;
+import com.sisco_e.escola.security.SecurityUser;
+import com.sisco_e.escola.service.JwtService;
+import com.sisco_e.escola.service.RefreshTokenService;
+import com.sisco_e.escola.service.UsuarioService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import com.sisco_e.escola.model.entity.RefreshToken;
-import com.sisco_e.escola.model.repository.RefreshTokenRepository;
-import com.sisco_e.escola.service.JwtService;
-import com.sisco_e.escola.service.RefreshTokenService;
-import com.sisco_e.escola.service.UsuarioService;
-
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import java.time.Duration;
 
 /**controlador de autenticacao
  * [] Registro / Cadastro inicial (/auth/register), mantê-lo aqui centraliza a porta de entrada.
  * [x] Login (/auth/login)
  * [] Renovação de Token (/auth/refresh)
  * [] Logout ( qundo houver invalidação de refresh token)
+ *
+ * https://github.com/No-Country-simulation/g9-br-team-09/issues/114
+ *
+ * Refresh Token
+ * Controller + Service
+ * 1. Recebe a solicitação em /auth/refresh.
+ * 2. Extrai o refresh token.
+ * 3. O service consulta o armazenamento e valida o token.
+ * 4. Verifica expiração, revogação e finalidade.
+ * 5. Gera um novo access token e, preferencialmente, rotaciona o refresh token.
  *
  * /auth/login        -> AuthController (Gera o Token)
  * /auth/register     -> AuthController (Cria a conta e libera acesso)
@@ -48,12 +60,15 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
-
-    private final RefreshTokenRepository refreshTokenRepository;
+FIZ A AUDITORIA DO REFREESH E DO ACCESS. VER FUNCIONAMENTO COM O CONTROLLER AUTH E RESOLVER O 403 AO SALVAR O USUARIO
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
-    private final UserDetailsService userDetailsService;
+    private final UsuarioService usuarioService;
+    private final AuthCookieService authCookieService;
+
+    @Value("${app.security.jwt.refresh-expiration}")
+    private long refreshExpirationMs;
     
     /**
      * Erros de validação e conflito são tratados pelo GlobalExceptionHandler por exemplo.
@@ -69,73 +84,71 @@ public class AuthController {
                 .body(ApiResponse.success("Usuário criado com sucesso!", usuarioCriado));
     }
 
+    /**
+     * Entrega apenas o token CSRF ao cliente; não é access/refresh token nem cria sessão.
+     * O cookie XSRF-TOKEN é HttpOnly, por isso o valor volta no corpo para ser reenviado
+     * em X-XSRF-TOKEN. O cadastro continua sem emissão de credenciais: tokens de
+     * autenticação são gerados somente no login.
+     */
+    @GetMapping("/csrf")
+    public CsrfTokenResponseDTO csrf(CsrfToken csrfToken) {
+        String token = csrfToken.getToken();
+        return new CsrfTokenResponseDTO(token, csrfToken.getHeaderName());
+    }
+
     @PostMapping("/sign-in")
     public ResponseEntity<LoginResponseDTO> login(
         @RequestBody @Valid LoginRequestDto request) {
         //Autentica o usuário com base no email e senha fornecidos
         Authentication authentication = authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(
-                request.getEmail(),
-                request.getPassword()
-            )
-        );
+            new UsernamePasswordAuthenticationToken( request.getEmail(), request.getPassword()));
         // Obtém os detalhes do usuário autenticado
         Object principal = authentication.getPrincipal();
         // Verifica se o principal é uma instância de UserDetails
-        if (!(principal instanceof UserDetails userDetails)) {
+        if (!(principal instanceof SecurityUser securityUser)) {
             throw new IllegalStateException("A autenticação falhou");
         }
         // Gera o access token e o refresh token para o usuário autenticado
-        String accessToken = jwtService.generateToken(userDetails);
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(userDetails);
-        // Cria o DTO de resposta com os tokens e o email do usuário
+        String accessToken = jwtService.generateToken(securityUser);
+        String refreshToken = refreshTokenService.generate(securityUser.getUuid());
+        // O corpo contém apenas o email; os tokens são definidos nos cookies.
         LoginResponseDTO response = LoginResponseDTO.builder()
-                .email(userDetails.getUsername())
-                .accessToken(accessToken)
-                .refreshToken(refreshToken.getToken())
+                .email(securityUser.getUsername())
                 .build();
-
-        return ResponseEntity.ok(response);        
+        // Retorna os tokens nos cookies e o corpo da resposta
+        return ResponseEntity.ok()
+        // Define os cookies de acesso e atualização na resposta HTTP 
+                .header(HttpHeaders.SET_COOKIE,
+                        authCookieService.writeAccessCookie(
+                                accessToken, Duration.ofSeconds(jwtService.getValidityInSeconds())).toString(),
+                        authCookieService.writeRefreshCookie(
+                                refreshToken, Duration.ofMillis(refreshExpirationMs)).toString())
+                .body(response);
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<JwtResponse> refresh(@RequestBody @Valid RefreshTokenRequest request) {
-        String requestRefreshToken = request.refreshToken();
-
-        /**Validação criptográfica do JWT (assinatura + expiração) antes de qualquer
-         * consulta ao Redis: um token malformado, expirado ou forjado nunca chega lá.**/
-        Claims claims;
-        try {
-            claims = jwtService.obterClaims(requestRefreshToken);
-        } catch (JwtException | IllegalArgumentException ex) {
-            throw new InvalidRefreshTokenException("Refresh token inválido ou expirado!");
-        }
-
-        /**Fail-closed: só refresh token é aceito aqui — um access token no corpo é rejeitado.**/
-        if (!JwtService.TOKEN_TYPE_REFRESH.equals(claims.get(JwtService.CLAIM_TOKEN_TYPE, String.class))) {
-            throw new InvalidRefreshTokenException("Token apresentado não é um refresh token!");
-        }
-
-        return refreshTokenService.findByToken(requestRefreshToken)
-                .map(refreshTokenService::verifyExpiration)
-                .map(refreshToken -> {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(refreshToken.getEmail());
-                    String accessToken = jwtService.generateToken(userDetails);
-                    /**Rotacionar o refresh token aqui se desejar**/
-                    refreshTokenRepository.delete(refreshToken);
-                    /**cria e salva um novo refreshtoken**/
-                    RefreshToken novoRefreshToken = refreshTokenService.createRefreshToken(userDetails);
-                    /**Retorna ambos os novos tokens para o cliente**/
-                    return ResponseEntity.ok(new JwtResponse(accessToken, novoRefreshToken.getToken(), "Bearer"));
-                })
-                .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token inexistente!"));
+    public ResponseEntity<Void> refresh(HttpServletRequest request) {
+       String refreshToken = authCookieService.read(request, AuthCookieService.REFRESH_COOKIE);
+       if (refreshToken == null || refreshToken.isBlank()) {
+           throw new InvalidRefreshTokenException("Refresh token ausente");
+       }
+       AuthTokens tokens = usuarioService.refresh(refreshToken);
+       return ResponseEntity.ok()
+               .header(HttpHeaders.SET_COOKIE,
+                       authCookieService.writeAccessCookie(
+                               tokens.accessToken(), Duration.ofSeconds(tokens.accessExpiresInSeconds())).toString(),
+                       authCookieService.writeRefreshCookie(
+                               tokens.refreshToken(), Duration.ofMillis(tokens.refreshExpiresInMillis())).toString())
+               .build();
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(Authentication authentication) {
-        if (authentication != null && authentication.getPrincipal() instanceof UserDetails userDetails) {
-            refreshTokenService.deleteByEmail(userDetails.getUsername());
-        }
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        String refreshToken = authCookieService.read(request, AuthCookieService.REFRESH_COOKIE);
+        if (refreshToken != null && !refreshToken.isBlank()) usuarioService.logout(refreshToken);
+        HttpHeaders headers = new HttpHeaders();
+        authCookieService.clearCookies()
+                .forEach(cookie -> headers.add(HttpHeaders.SET_COOKIE, cookie.toString()));
+        return ResponseEntity.noContent().headers(headers).build();
     }
 }
