@@ -28,7 +28,7 @@ public class ProvedorInternetServiceImpl implements ProvedorInternetService {
     @Transactional
     public ProvedorInternetResponseDTO cadastrarProvedorInternet(ProvedorInternetRequestDTO provedorInternetRequestDto) {
         validarProvedorInternet(provedorInternetRequestDto);
-        ProvedorInternet provedor = provedorInternetMapper.DtoToEntity(provedorInternetRequestDto);
+        ProvedorInternet provedor = provedorInternetMapper.dtoToEntity(provedorInternetRequestDto);
         return provedorInternetMapper.entityToDto(provedorInternetRepository.save(provedor));
     }
 
@@ -48,35 +48,35 @@ public class ProvedorInternetServiceImpl implements ProvedorInternetService {
     }
 
     @Override
-    public List<ProvedorInternetRequestDTO> buscarTodosProvedoresInternetCadastrados() {
-        return provedorInternetRepository.findAll().stream().map(provedorInternetMapper::entityToRequestDto).toList();
+    public List<ProvedorInternetResponseDTO> buscarTodosProvedoresInternetCadastrados() {
+        return provedorInternetRepository.findAll().stream().map(provedorInternetMapper::entityToDto).toList();
     }
 
     @Override
-    public Optional<ProvedorInternetRequestDTO> buscarProvedorInternetPorId(UUID uuid) {
-        return provedorInternetRepository.findById(uuid).map(provedorInternetMapper::entityToRequestDto);
+    public Optional<ProvedorInternetResponseDTO> buscarProvedorInternetPorId(UUID uuid) {
+        return provedorInternetRepository.findById(uuid).map(provedorInternetMapper::entityToDto);
     }
 
     @Override
-    public Optional<ProvedorInternetRequestDTO> buscarProvedorInternetPorNome(String nomeProvedor) {
-        return provedorInternetRepository.findByNomeProvedor(nomeProvedor).map(provedorInternetMapper::entityToRequestDto);
+    public Optional<ProvedorInternetResponseDTO> buscarProvedorInternetPorNome(String nomeProvedor) {
+        return provedorInternetRepository.findByNomeProvedor(nomeProvedor).map(provedorInternetMapper::entityToDto);
     }
 
     @Override
-    public Optional<ProvedorInternetRequestDTO> buscarProvedorInternetPorCnpj(String cnpj) {
-        return provedorInternetRepository.findByCnpj(cnpj).map(provedorInternetMapper::entityToRequestDto);
+    public Optional<ProvedorInternetResponseDTO> buscarProvedorInternetPorCnpj(String cnpj) {
+        return provedorInternetRepository.findByCnpj(cnpj).map(provedorInternetMapper::entityToDto);
     }
 
     @Override
-    public List<ProvedorInternetRequestDTO> buscarProvedoresInternetPorParteDoNome(String parteNomeProvedor) {
+    public List<ProvedorInternetResponseDTO> buscarProvedoresInternetPorParteDoNome(String parteNomeProvedor) {
         return provedorInternetRepository.findByNomeProvedorContainingIgnoreCase(parteNomeProvedor).stream()
-                .map(provedorInternetMapper::entityToRequestDto)
+                .map(provedorInternetMapper::entityToDto)
                 .toList();
     }
 
     @Override
     @Transactional
-    public ProvedorInternetRequestDTO atualizarProvedorInternet(ProvedorInternetRequestDTO provedorInternetRequestDto) {
+    public ProvedorInternetResponseDTO atualizarProvedorInternet(ProvedorInternetRequestDTO provedorInternetRequestDto) {
         if (provedorInternetRequestDto == null || provedorInternetRequestDto.getUuid() == null) {
             throw new RegraNegocioException("Id do provedor é obrigatório para atualização");
         }
@@ -86,7 +86,7 @@ public class ProvedorInternetServiceImpl implements ProvedorInternetService {
         provedor.setNomeProvedor(provedorInternetRequestDto.getNomeProvedor());
         provedor.setCnpj(provedorInternetRequestDto.getCnpj());
         provedor.setTelefone(provedorInternetRequestDto.getTelefone());
-        return provedorInternetMapper.entityToRequestDto(provedorInternetRepository.save(provedor));
+        return provedorInternetMapper.entityToDto(provedorInternetRepository.save(provedor));
     }
 
     @Override
@@ -99,7 +99,7 @@ public class ProvedorInternetServiceImpl implements ProvedorInternetService {
     }
 
     @Override
-    public Optional<ProvedorInternetRequestDTO> obterProvedorInternetPorId(UUID uuid) {
+    public Optional<ProvedorInternetResponseDTO> obterProvedorInternetPorId(UUID uuid) {
         return buscarProvedorInternetPorId(uuid);
     }
 }

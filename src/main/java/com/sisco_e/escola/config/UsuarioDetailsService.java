@@ -2,11 +2,13 @@ package com.sisco_e.escola.config;
 
 import com.sisco_e.escola.model.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
+import com.sisco_e.escola.security.SecurityUser;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * TODO-List
@@ -19,15 +21,15 @@ public class UsuarioDetailsService implements UserDetailsService {
     private final UsuarioRepository usuarioRepository;
 
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+    public SecurityUser loadUserByUsername(String email) throws UsernameNotFoundException {
         return usuarioRepository.findByEmail(email)
                 .filter(usuario -> Boolean.TRUE.equals(usuario.getIsAtivo()))
-                .map(usuario -> User.builder()
-                        .username(usuario.getEmail())
-                        .password(usuario.getPassword())
-//                        .disabled(!Boolean.TRUE.equals(usuario.getIsAtivo())) //redundante
-                        .roles("USER")
-                        .build())
+                .map(usuario -> new SecurityUser(
+                        usuario.getUuid(),
+                        usuario.getEmail(),
+                        usuario.getPassword(),
+                        List.of(new SimpleGrantedAuthority("ROLE_USER"))
+                ))
                 .orElseThrow(() -> new UsernameNotFoundException(
                         "Credenciais inválidas!"
                 ));

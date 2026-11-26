@@ -1,6 +1,7 @@
 package com.sisco_e.escola.api.dto.request;
 
 import org.hibernate.validator.constraints.br.CNPJ;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -17,6 +18,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class ProvedorInternetRequestDTO {
+	private UUID uuid;
 
 	@NotBlank(message = "{provedor.nome.notblank}")
 	@Size(max = 120, message = "{provedor.nome.size}")

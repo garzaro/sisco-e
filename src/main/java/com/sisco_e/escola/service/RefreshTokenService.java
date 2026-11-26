@@ -1,18 +1,16 @@
 package com.sisco_e.escola.service;
 
-import com.sisco_e.escola.model.entity.RefreshToken;
-import org.springframework.security.core.userdetails.UserDetails;
+import com.sisco_e.escola.api.dto.Rotation;
 
-import java.util.Optional;
+import java.util.UUID;
+
+/** Gera refresh tokens opacos usando fonte criptograficamente segura. */
 
 public interface RefreshTokenService {
-    RefreshToken createRefreshToken(UserDetails userDetails);
 
-    Optional<RefreshToken> findByToken(String token);
+    String generate(UUID userId);
 
-    RefreshToken verifyExpiration(RefreshToken token);
+    Rotation rotate(String rawToken);
 
-    void deleteByEmail(String email);
-
-    void deleteByToken(String token);
+    void revoke(String rawToken);
 }

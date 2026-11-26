@@ -55,7 +55,20 @@ public class SiscoEApplication {
  * [] Data a partir de hoje - vr conersao de data para o front depois
  *
  * JWT
+ * 1. Contexto
+ *
+ * O Sisco autentica com Access Token JWT de 15 minutos e Refresh Token. Um token devolvido
+ * no corpo da resposta precisa ser lido e guardado pelo JavaScript do front, então qualquer
+ * XSS consegue roubá-lo. O refresh dura 7 dias e é o caso mais grave.
+ *
+ *  Decisões
+ *
+ *
  * [] Nao retornar o refresh ap cliente no corpo e sim no cookie
+ * [] O refresh token é um segredo opaco e aleatório, não um JWT.
+ *    Só o hash SHA-256 dele é guardado no Redis.
+ *
+ * [] Method Security - HAS_ROLE, estudar
  * **/
 
 
