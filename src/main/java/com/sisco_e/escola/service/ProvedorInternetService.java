@@ -13,19 +13,19 @@ public interface ProvedorInternetService {
 
 	void validarProvedorInternet(ProvedorInternetRequestDTO provedorInternetRequestDto);
 
-	List<ProvedorInternetRequestDTO> buscarTodosProvedoresInternetCadastrados();
+	List<ProvedorInternetResponseDTO> buscarTodosProvedoresInternetCadastrados();
 
-	Optional<ProvedorInternetRequestDTO> buscarProvedorInternetPorId(UUID uuid);
+	Optional<ProvedorInternetResponseDTO> buscarProvedorInternetPorId(UUID uuid);
 
-	Optional<ProvedorInternetRequestDTO> buscarProvedorInternetPorNome(String nomeProvedor);
+	Optional<ProvedorInternetResponseDTO> buscarProvedorInternetPorNome(String nomeProvedor);
 
-	Optional<ProvedorInternetRequestDTO> buscarProvedorInternetPorCnpj(String cnpj);
+	Optional<ProvedorInternetResponseDTO> buscarProvedorInternetPorCnpj(String cnpj);
 
-	List<ProvedorInternetRequestDTO> buscarProvedoresInternetPorParteDoNome(String parteNomeProvedor);
+	List<ProvedorInternetResponseDTO> buscarProvedoresInternetPorParteDoNome(String parteNomeProvedor);
 
-	ProvedorInternetRequestDTO atualizarProvedorInternet(ProvedorInternetRequestDTO provedorInternetRequestDto);
+	ProvedorInternetResponseDTO atualizarProvedorInternet(ProvedorInternetRequestDTO provedorInternetRequestDto);
 
 	void deletarProvedorInternet(UUID uuid);
 
-	Optional<ProvedorInternetRequestDTO> obterProvedorInternetPorId(UUID uuid);
+	Optional<ProvedorInternetResponseDTO> obterProvedorInternetPorId(UUID uuid);
 }

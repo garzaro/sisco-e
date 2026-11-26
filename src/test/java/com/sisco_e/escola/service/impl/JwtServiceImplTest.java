@@ -1,6 +1,7 @@
 package com.sisco_e.escola.service.impl;
 
-import com.sisco_e.escola.service.JwtService;
+import com.sisco_e.escola.security.jwt.JwtServiceImpl;
+import com.sisco_e.escola.security.SecurityUser;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.WeakKeyException;
@@ -9,14 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 
-import javax.crypto.SecretKey;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -30,14 +28,17 @@ class JwtServiceImplTest {
     private static final String SECRET_64 = SECRET_32.repeat(2); // 64 bytes
     private static final String SECRET_32_OUTRA = "fedcba9876543210fedcba9876543210"; // 32 bytes, chave distinta
     private static final long EXPIRATION = 60000;
-    private static final long REFRESH_EXPIRATION = 120000;
-
     private JwtServiceImpl createService(String secret) {
-        return new JwtServiceImpl(secret, EXPIRATION, REFRESH_EXPIRATION);
+        return new JwtServiceImpl(secret, EXPIRATION);
     }
 
-    private UserDetails createUser(String username) {
-        return new User(username, "password", List.of(new SimpleGrantedAuthority("ROLE_USER")));
+    private SecurityUser createUser(String username) {
+        return new SecurityUser(
+                UUID.randomUUID(),
+                username,
+                "password",
+                List.of(new SimpleGrantedAuthority("ROLE_USER"))
+        );
     }
 
     // --- 3.1 Construtor ---
@@ -45,11 +46,11 @@ class JwtServiceImplTest {
     @Test
     @DisplayName("C-01 a C-03: secret null, vazio ou em branco deve lançar IllegalArgumentException")
     void construtor_SecretInvalido_LancaExcecao() {
-        assertThatThrownBy(() -> new JwtServiceImpl(null, EXPIRATION, REFRESH_EXPIRATION))
+        assertThatThrownBy(() -> new JwtServiceImpl(null, EXPIRATION))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new JwtServiceImpl("", EXPIRATION, REFRESH_EXPIRATION))
+        assertThatThrownBy(() -> new JwtServiceImpl("", EXPIRATION))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new JwtServiceImpl("   ", EXPIRATION, REFRESH_EXPIRATION))
+        assertThatThrownBy(() -> new JwtServiceImpl("   ", EXPIRATION))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -95,7 +96,7 @@ class JwtServiceImplTest {
         JwtServiceImpl service1 = createService(SECRET_32);
         JwtServiceImpl service2 = createService(SECRET_32);
         
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         String token = service1.generateToken(user);
         
         assertThat(service2.isTokenValid(token, user)).isTrue();
@@ -107,7 +108,7 @@ class JwtServiceImplTest {
         JwtServiceImpl service1 = createService(SECRET_32);
         JwtServiceImpl service2 = createService(SECRET_32.replace('0', '1'));
         
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         String token = service1.generateToken(user);
         
         assertThat(service2.isTokenValid(token, user)).isFalse();
@@ -119,10 +120,12 @@ class JwtServiceImplTest {
     @DisplayName("G-01: sub deve ser o username")
     void generateToken_UserDetailsComum_SubCorreto() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("alvo@test.com");
+        SecurityUser user = createUser("alvo@test.com");
         String token = service.generateToken(user);
         
-        assertThat(service.obterUserDetailsLogin(token)).isEqualTo("alvo@test.com");
+        assertThat(service.obterUsernameLogin(token)).isEqualTo("alvo@test.com");
+        assertThat(service.obterClaims(token).get("uuid", String.class))
+                .isEqualTo(user.getUuid().toString());
     }
 
     @Test
@@ -141,7 +144,7 @@ class JwtServiceImplTest {
     @DisplayName("G-07: round-trip generateToken -> isTokenValid")
     void generateToken_RoundTrip_Valido() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         String token = service.generateToken(user);
         
         assertThat(service.isTokenValid(token, user)).isTrue();
@@ -157,93 +160,27 @@ class JwtServiceImplTest {
     }
 
     @Test
-    @DisplayName("G-10: access token deve ter claim token_type = \"ACCESS\"")
-    void generateToken_TokenTypeAccess() {
+    @DisplayName("G-10: access token não expõe claim token_type")
+    void generateToken_SemTokenType() {
         JwtServiceImpl service = createService(SECRET_32);
         String token = service.generateToken(createUser("user@test.com"));
 
         Claims claims = service.obterClaims(token);
-        assertThat(claims.get(JwtService.CLAIM_TOKEN_TYPE, String.class))
-                .isEqualTo(JwtService.TOKEN_TYPE_ACCESS);
+        assertThat(claims.get("token_type")).isNull();
     }
 
-    // --- 3.3 generateRefreshToken ---
-
-    @Test
-    @DisplayName("R-01: generateRefreshToken deve retornar token não nulo")
-    void generateRefreshToken_RetornaToken() {
-        JwtServiceImpl service = createService(SECRET_32);
-        String result = service.generateRefreshToken(createUser("user@test.com"));
-        assertThat(result).isNotNull();
-    }
-
-    @Test
-    @DisplayName("R-02: refresh token deve ter subject correto")
-    void generateRefreshToken_SubjectCorreto() {
-        JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("refresh@test.com");
-        String token = service.generateRefreshToken(user);
-
-        assertThat(service.obterUserDetailsLogin(token)).isEqualTo("refresh@test.com");
-    }
-
-    @Test
-    @DisplayName("R-03: refresh token deve ter expiração maior que access token")
-    void generateRefreshToken_ExpiracaoMaior() {
-        JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
-
-        String accessToken = service.generateToken(user);
-        String refreshToken = service.generateRefreshToken(user);
-
-        Claims accessClaims = service.obterClaims(accessToken);
-        Claims refreshClaims = service.obterClaims(refreshToken);
-
-        assertThat(refreshClaims.getExpiration().getTime())
-                .isGreaterThan(accessClaims.getExpiration().getTime());
-    }
-
-    @Test
-    @DisplayName("R-04: refresh token deve ter 3 partes")
-    void generateRefreshToken_TresPartes() {
-        JwtServiceImpl service = createService(SECRET_32);
-        String token = service.generateRefreshToken(createUser("user@test.com"));
-
-        assertThat(token.split("\\.")).hasSize(3);
-    }
-
-    @Test
-    @DisplayName("R-05: refresh token não deve conter horaExpiração claim")
-    void generateRefreshToken_SemHoraExpiracao() {
-        JwtServiceImpl service = createService(SECRET_32);
-        String token = service.generateRefreshToken(createUser("user@test.com"));
-
-        Claims claims = service.obterClaims(token);
-        assertThat(claims).doesNotContainKey("horaExpiração");
-    }
-
-    @Test
-    @DisplayName("R-06: refresh token deve ter claim token_type = \"REFRESH\"")
-    void generateRefreshToken_TokenTypeRefresh() {
-        JwtServiceImpl service = createService(SECRET_32);
-        String token = service.generateRefreshToken(createUser("user@test.com"));
-
-        Claims claims = service.obterClaims(token);
-        assertThat(claims.get(JwtService.CLAIM_TOKEN_TYPE, String.class))
-                .isEqualTo(JwtService.TOKEN_TYPE_REFRESH);
-    }
-
-    // --- 3.4 obterClaims ---
+    // --- Claims ---
 
     @Test
     @DisplayName("O-01: token válido retorna claims corretos")
     void obterClaims_TokenValido_RetornaClaims() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         String token = service.generateToken(user);
         
         Claims claims = service.obterClaims(token);
         assertThat(claims.getSubject()).isEqualTo("user@test.com");
+        assertThat(claims.get("uuid", String.class)).isNotBlank();
         assertThat(claims.getIssuedAt()).isBeforeOrEqualTo(new Date());
         assertThat(claims.getExpiration()).isAfter(new Date());
     }
@@ -305,7 +242,7 @@ class JwtServiceImplTest {
     @DisplayName("V-01: token válido, sub igual -> true")
     void isTokenValid_Valido_True() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         String token = service.generateToken(user);
         
         assertThat(service.isTokenValid(token, user)).isTrue();
@@ -315,18 +252,34 @@ class JwtServiceImplTest {
     @DisplayName("V-02: token válido, username diferente -> false")
     void isTokenValid_UsernameDiferente_False() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user1 = createUser("user1@test.com");
-        UserDetails user2 = createUser("user2@test.com");
+        SecurityUser user1 = createUser("user1@test.com");
+        SecurityUser user2 = createUser("user2@test.com");
         String token = service.generateToken(user1);
         
         assertThat(service.isTokenValid(token, user2)).isFalse();
     }
 
     @Test
+    @DisplayName("V-03: mesmo email com UUID diferente -> false")
+    void isTokenValid_UuidDiferente_False() {
+        JwtServiceImpl service = createService(SECRET_32);
+        SecurityUser tokenUser = createUser("user@test.com");
+        SecurityUser currentUser = new SecurityUser(
+                UUID.randomUUID(),
+                tokenUser.getUsername(),
+                tokenUser.getPassword(),
+                tokenUser.getAuthorities()
+        );
+        String token = service.generateToken(tokenUser);
+
+        assertThat(service.isTokenValid(token, currentUser)).isFalse();
+    }
+
+    @Test
     @DisplayName("V-04: token expirado -> false")
     void isTokenValid_Expirado_False() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         
         String tokenExpirado = Jwts.builder()
                 .subject(user.getUsername())
@@ -341,7 +294,7 @@ class JwtServiceImplTest {
     @DisplayName("V-06: token sem sub -> false")
     void isTokenValid_SemSub_False() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         
         String tokenSemSub = Jwts.builder()
                 .expiration(Date.from(Instant.now().plusSeconds(3600)))
@@ -355,7 +308,7 @@ class JwtServiceImplTest {
     @DisplayName("V-07: null, vazio -> false")
     void isTokenValid_NullVazio_False() {
         JwtServiceImpl service = createService(SECRET_32);
-        UserDetails user = createUser("user@test.com");
+        SecurityUser user = createUser("user@test.com");
         
         assertThat(service.isTokenValid(null, user)).isFalse();
         assertThat(service.isTokenValid("", user)).isFalse();

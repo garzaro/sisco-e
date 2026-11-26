@@ -40,33 +40,33 @@ public class ProvedorInternetController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProvedorInternetRequestDTO>> buscarTodosProvedoresInternet() {
+    public ResponseEntity<List<ProvedorInternetResponseDTO>> buscarTodosProvedoresInternet() {
         return ResponseEntity.ok(provedorInternetService.buscarTodosProvedoresInternetCadastrados());
     }
 
     @GetMapping("/{uuid}")
-    public ResponseEntity<ProvedorInternetRequestDTO> buscarProvedorInternetPorId(@PathVariable UUID uuid) {
+    public ResponseEntity<ProvedorInternetResponseDTO> buscarProvedorInternetPorId(@PathVariable UUID uuid) {
         return provedorInternetService.buscarProvedorInternetPorId(uuid)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/nome")
-    public ResponseEntity<ProvedorInternetRequestDTO> buscarProvedorInternetPorNome(@RequestParam String nomeProvedor) {
+    public ResponseEntity<ProvedorInternetResponseDTO> buscarProvedorInternetPorNome(@RequestParam String nomeProvedor) {
         return provedorInternetService.buscarProvedorInternetPorNome(nomeProvedor)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/cnpj")
-    public ResponseEntity<ProvedorInternetRequestDTO> buscarProvedorInternetPorCnpj(@RequestParam String cnpj) {
+    public ResponseEntity<ProvedorInternetResponseDTO> buscarProvedorInternetPorCnpj(@RequestParam String cnpj) {
         return provedorInternetService.buscarProvedorInternetPorCnpj(cnpj)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/buscar")
-    public ResponseEntity<List<ProvedorInternetRequestDTO>> buscarProvedoresInternetPorParteDoNome(
+    public ResponseEntity<List<ProvedorInternetResponseDTO>> buscarProvedoresInternetPorParteDoNome(
             @RequestParam String termo) {
         return ResponseEntity.ok(provedorInternetService.buscarProvedoresInternetPorParteDoNome(termo));
     }

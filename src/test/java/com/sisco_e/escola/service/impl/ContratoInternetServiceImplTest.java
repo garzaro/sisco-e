@@ -66,6 +66,8 @@ class ContratoInternetServiceImplTest {
 
 	private ContratoInternetRequestDTO criarContratoDTO(UUID uuidEscola, UUID uuidProvedor) {
 		return ContratoInternetRequestDTO.builder()
+			.uuidEscola(uuidEscola)
+			.uuidProvedor(uuidProvedor)
 			.dataContratacao(LocalDate.now())
 			.velocidade("100 Mbps")
 			.valorMensal(new BigDecimal("199.90"))
@@ -93,6 +95,8 @@ class ContratoInternetServiceImplTest {
 		LocalDate dataContratacao = LocalDate.now();
 
 		ContratoInternetRequestDTO dto1 = ContratoInternetRequestDTO.builder()
+			.uuidEscola(escola.getUuid())
+			.uuidProvedor(provedor.getUuid())
 			.dataContratacao(dataContratacao)
 			.velocidade("50 Mbps")
 			.valorMensal(new BigDecimal("100.00"))
@@ -102,6 +106,8 @@ class ContratoInternetServiceImplTest {
 		contratoInternetRepository.flush();
 
 		ContratoInternetRequestDTO dto2 = ContratoInternetRequestDTO.builder()
+			.uuidEscola(escola.getUuid())
+			.uuidProvedor(provedor.getUuid())
 			.dataContratacao(dataContratacao)
 			.velocidade("100 Mbps")
 			.valorMensal(new BigDecimal("200.00"))

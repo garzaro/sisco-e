@@ -1,28 +1,27 @@
 package com.sisco_e.escola.service.impl;
 
-import com.sisco_e.escola.api.dto.request.LoginRequestDto;
-import com.sisco_e.escola.api.dto.request.UsuarioRequestDTO;
-import com.sisco_e.escola.api.dto.response.LoginResponseDTO;
-import com.sisco_e.escola.api.dto.response.UsuarioResponseDTO;
+import com.sisco_e.escola.config.UsuarioDetailsService;
+import com.sisco_e.escola.exception.CpfAlreadyExistsException;
+import com.sisco_e.escola.exception.RegraNegocioException;
 import com.sisco_e.escola.mapper.UsuarioMapper;
-import com.sisco_e.escola.model.entity.Usuario;
 import com.sisco_e.escola.model.repository.UsuarioRepository;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
+import com.sisco_e.escola.service.JwtService;
+import com.sisco_e.escola.service.RefreshTokenService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.Optional;
-import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class UsuarioServiceImplTest {
+class UsuarioServiceImplTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
@@ -33,67 +32,49 @@ public class UsuarioServiceImplTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private JwtService jwtService;
+
+    @Mock
+    private AuthenticationManager authenticationManager;
+
+    @Mock
+    private RefreshTokenService refreshTokenService;
+
+    @Mock
+    private UsuarioDetailsService usuarioDetailsService;
+
     @InjectMocks
     private UsuarioServiceImpl usuarioService;
 
-    private Usuario usuario;
-    private String email = "usuario@gmail.com";
-    private String password = "password123";
+    @Test
+    void devePermitirEmailAindaNaoCadastrado() {
+        when(usuarioRepository.existsByEmail("usuario@gmail.com")).thenReturn(false);
 
-    @BeforeEach
-    public void setUp() {
-        usuario = Usuario.builder()
-                .uuid(UUID.randomUUID())
-                .email(email)
-                .password("encoded_password")
-                .nomeCompleto("Usuario Teste")
-                .build();
+        assertDoesNotThrow(() -> usuarioService.validarEmail("usuario@gmail.com"));
     }
 
     @Test
-    public void deveAutenticarComSucesso() {
-        // Cenario
-        LoginRequestDto loginRequest = LoginRequestDto.builder().email(email).password(password).build();
-        Mockito.when(usuarioRepository.findByEmail(email)).thenReturn(Optional.of(usuario));
-        Mockito.when(passwordEncoder.matches(password, "encoded_password")).thenReturn(true);
-        UsuarioResponseDTO responseDto = UsuarioResponseDTO.builder().email(email).nomeCompleto("Usuario Teste").build();
-        Mockito.when(usuarioMapper.entityToDto(usuario)).thenReturn(responseDto);
+    void deveLancarErroQuandoEmailJaCadastrado() {
+        when(usuarioRepository.existsByEmail("usuario@gmail.com")).thenReturn(true);
 
-        // Acao
-        LoginResponseDTO result = usuarioService.autenticar(loginRequest);
+        RegraNegocioException exception = assertThrows(
+                RegraNegocioException.class,
+                () -> usuarioService.validarEmail("usuario@gmail.com")
+        );
 
-        // Verificacao
-        Assertions.assertNotNull(result);
-        Assertions.assertEquals(email, result.getUsuario().getEmail());
-        Assertions.assertEquals("mock-token", result.getToken());
+        assertEquals("Verifique seu email. Dado não permitido para cadastro.", exception.getMessage());
     }
 
     @Test
-    public void deveLancarErroQuandoUsuarioNaoEncontrado() {
-        // Cenario
-        LoginRequestDto loginRequest = LoginRequestDto.builder().email(email).password(password).build();
-        Mockito.when(usuarioRepository.findByEmail(email)).thenReturn(Optional.empty());
+    void deveLancarErroQuandoCpfJaCadastrado() {
+        when(usuarioRepository.existsByCpf("12345678901")).thenReturn(true);
 
-        // Acao & Verificacao
-        BadCredentialsException exception = Assertions.assertThrows(BadCredentialsException.class, () -> {
-            usuarioService.autenticar(loginRequest);
-        });
+        CpfAlreadyExistsException exception = assertThrows(
+                CpfAlreadyExistsException.class,
+                () -> usuarioService.validarCpf("12345678901")
+        );
 
-        Assertions.assertEquals("Verifique seu email", exception.getMessage());
-    }
-
-    @Test
-    public void deveLancarErroQuandoSenhaInvalida() {
-        // Cenario
-        LoginRequestDto loginRequest = LoginRequestDto.builder().email(email).password(password).build();
-        Mockito.when(usuarioRepository.findByEmail(email)).thenReturn(Optional.of(usuario));
-        Mockito.when(passwordEncoder.matches(password, "encoded_password")).thenReturn(false);
-
-        // Acao & Verificacao
-        BadCredentialsException exception = Assertions.assertThrows(BadCredentialsException.class, () -> {
-            usuarioService.autenticar(loginRequest);
-        });
-
-        Assertions.assertEquals("Verifique sua senha", exception.getMessage());
+        assertEquals("verifique seu CPF, Dado não permitido para cadastro.", exception.getMessage());
     }
 }

@@ -1,8 +1,11 @@
 package com.sisco_e.escola.service;
 
-import com.sisco_e.escola.model.entity.Usuario;
+
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
+
+import java.util.Optional;
+
+import com.sisco_e.escola.security.SecurityUser;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /**
@@ -21,9 +24,10 @@ public interface JwtService {
      * Gera e retorna um token JWT com dado do usuario como subject e outras infomrações.
      * Usado internamente pelo filtro de autenticação e pelo endpoint de login.
      */
-    String generateToken(UserDetails userDetails);
-
-    String generateRefreshToken(UserDetails userDetails);
+    String generateToken(SecurityUser usuario);
+//
+//    // Retorna o subject (login do usuario) do token de acesso, se válido e não expirado, no filtro.
+//    Optional<String> obterSubjectAccessToken(String token);
 
     /**
      * retornar todas as informações contidas no token, - subject, nome, uuid, etc...
@@ -31,14 +35,19 @@ public interface JwtService {
      **/
     Claims obterClaims(String token);
 
+    Optional<String> obterSubjectAccessToken(String token);
+
     /**
      * Retorna {@code true} se o token for válido, não expirado e pertencer ao usuário.
      */
     boolean isTokenValid(String token, UserDetails userDetails);
 
+    long getValidityInSeconds();
+
     /**
      * atraves do token retorna detalhes do usaurio que esta tentando acessar a aplicação
-     * douglas colocuu String
+     * douglas colocou String
      **/
-    String obterUserDetailsLogin(String token);
+    String obterUsernameLogin(String token);
+
 }

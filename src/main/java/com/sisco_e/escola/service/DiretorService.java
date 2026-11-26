@@ -13,7 +13,7 @@ public interface DiretorService {
 
 	DiretorResponseDTO cadastrarDiretor(DiretorRequestDTO diretorRequestDto);
 
-	void validarDiretor(DiretorResponseDTO diretorResponseDTO);
+	void validarDiretor(DiretorRequestDTO diretorRequestDTO);
 
 	List<DiretorResponseDTO> buscarTodosDiretores();
 

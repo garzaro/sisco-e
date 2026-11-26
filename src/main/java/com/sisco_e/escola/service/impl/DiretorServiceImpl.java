@@ -41,9 +41,9 @@ public class DiretorServiceImpl implements DiretorService {
 		Escola escola = escolaRepository.findById(diretorRequestDto.getEscolaUuid())
 			.orElseThrow(() -> new RegraNegocioException("Escola não encontrada para vínculo com diretor"));
 
-		Diretor diretor = diretorMapper.DtoToEntity(diretorRequestDto);
+		Diretor diretor = diretorMapper.dtoToEntity(diretorRequestDto);
 		diretor.setEscola(escola);
-		diretor.setIsAtivo(Boolean.TRUE.equals(diretorRequestDto.getIsAtivo()) || diretorRequestDto.getIsAtivo() == null);
+		diretor.setIsAtivo(true);
         /**persistencia e retorno
          * recebe a entidade de volta, já contendo o ID gerado
          * * */
@@ -84,36 +84,36 @@ public class DiretorServiceImpl implements DiretorService {
 	}
 
 	@Override
-	public List<DiretorRequestDTO> buscarTodosDiretores() {
+	public List<DiretorResponseDTO> buscarTodosDiretores() {
 		return diretorRepository
         .findAll()
         .stream()
-        .map(diretorMapper::entityToRequestDto)
+        .map(diretorMapper::entityToDto)
         .toList();
 	}
 
 	@Override
-	public Optional<DiretorRequestDTO> buscarDiretorPorId(UUID uuid) {
-		return diretorRepository.findById(uuid).map(diretorMapper::entityToRequestDto);
+	public Optional<DiretorResponseDTO> buscarDiretorPorId(UUID uuid) {
+		return diretorRepository.findById(uuid).map(diretorMapper::entityToDto);
 	}
 
 	@Override
-	public Optional<DiretorRequestDTO> buscarDiretorPorCpf(String cpf) {
-		return diretorRepository.findByCpfDiretor(cpf).map(diretorMapper::entityToRequestDto);
+	public Optional<DiretorResponseDTO> buscarDiretorPorCpf(String cpf) {
+		return diretorRepository.findByCpfDiretor(cpf).map(diretorMapper::entityToDto);
 	}
 
 	@Override
-	public Optional<DiretorRequestDTO> buscarDiretorPorEmailCorporativo(String email) {
-		return diretorRepository.findByEmailCorporativo(email).map(diretorMapper::entityToRequestDto);
+	public Optional<DiretorResponseDTO> buscarDiretorPorEmailCorporativo(String email) {
+		return diretorRepository.findByEmailCorporativo(email).map(diretorMapper::entityToDto);
 	}
 
 	@Override
-	public Optional<DiretorRequestDTO> buscarDiretorPorEmailPessoal(String emailPessoal) {
-		return diretorRepository.findByEmailPessoal(emailPessoal).map(diretorMapper::entityToRequestDto);
+	public Optional<DiretorResponseDTO> buscarDiretorPorEmailPessoal(String emailPessoal) {
+		return diretorRepository.findByEmailPessoal(emailPessoal).map(diretorMapper::entityToDto);
 	}
 
 	@Override
-	public Optional<DiretorRequestDTO> buscarDiretorPorEscola(UUID uuidEscola) {
-		return diretorRepository.findByEscolaUuid(uuidEscola).map(diretorMapper::entityToRequestDto);
+	public Optional<DiretorResponseDTO> buscarDiretorPorEscola(UUID uuidEscola) {
+		return diretorRepository.findByEscolaUuid(uuidEscola).map(diretorMapper::entityToDto);
 	}
 }
