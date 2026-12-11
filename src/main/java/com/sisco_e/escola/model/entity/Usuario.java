@@ -2,19 +2,10 @@ package com.sisco_e.escola.model.entity;
 
 import java.time.Instant;
 import java.util.UUID;
-import org.hibernate.annotations.CreationTimestamp;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.envers.Audited;
 
@@ -24,6 +15,7 @@ import org.hibernate.envers.Audited;
 @Getter
 @Setter
 @Builder
+@EqualsAndHashCode(of = "uuid")
 @Entity
 @Table(name = "tb_usuario",  schema = "siscoescola")
 public class Usuario {
@@ -46,6 +38,9 @@ public class Usuario {
 	
 	@Column(name = "password", nullable = false, columnDefinition = "CHARACTER VARYING(255)")
 	private String password;
+
+	@Enumerated(EnumType.STRING)
+	private Roles role;
 	
 	@CreationTimestamp
     @Column(nullable = false, updatable = false)
