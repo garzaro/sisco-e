@@ -87,7 +87,7 @@ class JwtAuthenticationFilterTest {
     void doFilter_TokenInvalido_NaoAutenticaEContinuaCadeia() throws ServletException, IOException {
         String token = "expirado.token.a";
         when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
-        when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.empty());
+        when(jwtService.obterUsernameLogin(token)).thenReturn(null);
 
         filter.doFilterInternal(request, response, filterChain);
 
@@ -104,7 +104,7 @@ class JwtAuthenticationFilterTest {
         UserDetails user = new User(email, "pass", Collections.emptyList());
 
         when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
-        when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.of(email));
+        when(jwtService.obterUsernameLogin(token)).thenReturn(email);
         when(userDetailsService.loadUserByUsername(email)).thenReturn(user);
         when(jwtService.isTokenValid(token, user)).thenReturn(true);
 
@@ -120,7 +120,7 @@ class JwtAuthenticationFilterTest {
     void doFilter_TokenAcessoInvalido_NaoAutentica() throws ServletException, IOException {
         String token = "token.invalido.a";
         when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
-        when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.of("user@test.com"));
+        when(jwtService.obterUsernameLogin(token)).thenReturn("user@test.com");
         UserDetails user = new User("user@test.com", "pass", Collections.emptyList());
         when(userDetailsService.loadUserByUsername("user@test.com")).thenReturn(user);
         when(jwtService.isTokenValid(token, user)).thenReturn(false);
@@ -136,7 +136,7 @@ class JwtAuthenticationFilterTest {
     void doFilter_TokenNaoAccess_NaoAutentica() throws ServletException, IOException {
         String token = "refresh.token.a";
         when(authCookieService.read(request, AuthCookieService.ACCESS_COOKIE)).thenReturn(token);
-        when(jwtService.obterSubjectAccessToken(token)).thenReturn(Optional.empty());
+        when(jwtService.obterUsernameLogin(token)).thenReturn(null);
 
         filter.doFilterInternal(request, response, filterChain);
 
