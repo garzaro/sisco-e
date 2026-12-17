@@ -1,10 +1,11 @@
 package com.sisco_e.escola.config;
 
-import com.sisco_e.escola.exception.CustomAccessDeniedHandler;
+// import com.sisco_e.escola.exception.CustomAccessDeniedHandler; // Fora de escopo: reativar quando houver roles/módulos além de USER
 import com.sisco_e.escola.security.JwtAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -16,6 +17,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
@@ -43,7 +45,8 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UsuarioDetailsService usuarioDetailsService;
-    private final CustomAccessDeniedHandler customAccessDeniedHandler;
+    // Fora de escopo: autorização por roles/módulos além de USER.
+    // private final CustomAccessDeniedHandler customAccessDeniedHandler;
     @Value("${app.security.cookie.secure:false}")
     private boolean cookieSecure;
     @Value("${app.security.cookie.same-site:Lax}")
@@ -66,13 +69,14 @@ public class SecurityConfig {
 
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
+                .exceptionHandling(meuEx -> meuEx
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 /**Regras de autorização de rotas - "/api/auth/sign-in", "/api/auth/join/sign-up"**/
                 .authorizeHttpRequests(auth -> auth
                     .requestMatchers(
                             "/api/auth/csrf",
                             "/api/auth/sign-in",
-                            "/api/auth/join/sign-up",
+                            "/api/user/sisco/join/sign-up",
                             "/api/auth/refresh",
                             "/api/auth/logout",
                             "/v3/api-docs/**",
@@ -83,20 +87,8 @@ public class SecurityConfig {
 //	                .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                     .anyRequest().authenticated()
                 )
-                .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((request, response, authException) -> {
-                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                            response.setContentType("application/json");
-                            response.getWriter().write(
-                                    "{\"error\":\"unauthenticated\",\"message\":\"Access token ausente ou inválido\"}"
-                            );
-                        })
-                .accessDeniedHandler(customAccessDeniedHandler)) //403 user autenticado nao tem permissoes
                 .addFilterBefore(jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class)
-
-//                .headers(headers ->
-//                        headers.frameOptions(frame -> frame.deny()))
                 .authenticationProvider(authenticationProvider())
                 .build();
     }
